@@ -1,0 +1,39 @@
+name: PHP Beanstalk Deployment Pipeline
+
+on:
+  push:
+    branches:
+      - main # Triggers the build whenever you push to main
+
+jobs:
+  deploy-job:
+    runs-on: ubuntu-latest
+
+    steps:
+    # 1. Pull the PHP files onto the GitHub cloud instance
+    - name: Checkout Source Code
+      uses: actions/checkout@v4
+
+    # 2. Package the app files into a zip file for Elastic Beanstalk
+    - name: Create Zip Deployment Package
+      run: zip -r php-app-${{ github.sha }}.zip . -x "*.git*" ".github*"
+
+    # 3. Log into AWS using your shared Access Keys
+    - name: Configure AWS Credentials
+      uses: aws-actions/configure-aws-credentials@v4
+      with:
+        aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        aws-region: us-east-1 # Change this if your Terraform is deploying to a different region
+
+    # 4. Push the Zip bundle straight into AWS Elastic Beanstalk
+    - name: Deploy Zip to AWS Elastic Beanstalk
+      uses: einaregilsson/beanstalk-deploy@v22
+      with:
+        aws_access_key: ${{ secrets.AWS_ACCESS_KEY_ID }}
+        aws_secret_key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+        application_name: "dev-php-app" # Must match aws_elastic_beanstalk_application name in Terraform
+        environment_name: "dev-php-env" # Must match aws_elastic_beanstalk_environment name in Terraform
+        version_label: "php-app-${{ github.sha }}"
+        region: us-east-1
+        deployment_package: php-app-${{ github.sha }}.zip
